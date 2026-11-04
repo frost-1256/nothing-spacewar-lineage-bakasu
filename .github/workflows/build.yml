@@ -91,7 +91,10 @@ jobs:
           grep -q '^CONFIG_DEBUG_FS=y$' out/.config
           ! grep -q '^CONFIG_STRICT_DEVMEM=y$' out/.config
           ! grep -q '^CONFIG_IO_STRICT_DEVMEM=y$' out/.config
-          grep -E '^CONFIG_(DEVMEM|DEBUG_FS|STRICT_DEVMEM|IO_STRICT_DEVMEM)' out/.config
+          ! grep -q '^CONFIG_BLK_DEBUG_FS=y$' out/.config
+          ! grep -q '^CONFIG_BT_DEBUGFS=y$' out/.config
+          ! grep -q '^CONFIG_MSM_IDLE_STATS=y$' out/.config
+          grep -E '^CONFIG_(DEVMEM|DEBUG_FS|STRICT_DEVMEM|IO_STRICT_DEVMEM|BLK_DEBUG_FS|BT_DEBUGFS|MSM_IDLE_STATS)' out/.config
 
       - name: Show version
         run: |
@@ -108,5 +111,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Image-${{ github.sha }}
-          path: out/arch/arm64/boot/Image
+          path: |
+            out/arch/arm64/boot/Image
+            out/Module.symvers
+            out/System.map
+            out/.config
           if-no-files-found: error
