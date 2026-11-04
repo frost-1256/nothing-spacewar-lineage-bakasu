@@ -85,15 +85,19 @@ jobs:
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 CC="ccache clang" KSU_VERSION="$KSU_VERSION" \
             -j"$(nproc)" Image
 
-      - name: Verify devmem/debugfs config
+      - name: Verify devmem config (DEBUG_FS must stay off for vendor module ABI)
         run: |
           grep -q '^CONFIG_DEVMEM=y$' out/.config
-          grep -q '^CONFIG_DEBUG_FS=y$' out/.config
-          ! grep -q '^CONFIG_STRICT_DEVMEM=y$' out/.config
-          ! grep -q '^CONFIG_IO_STRICT_DEVMEM=y$' out/.config
-          ! grep -q '^CONFIG_BLK_DEBUG_FS=y$' out/.config
-          ! grep -q '^CONFIG_BT_DEBUGFS=y$' out/.config
-          ! grep -q '^CONFIG_MSM_IDLE_STATS=y$' out/.config
+          if grep -q '^CONFIG_DEBUG_FS=y$' out/.config; then
+            echo "ERROR: DEBUG_FS=y changes struct layouts and breaks vendor module CRCs" >&2
+            exit 1
+          fi
+          for sym in STRICT_DEVMEM IO_STRICT_DEVMEM BLK_DEBUG_FS BT_DEBUGFS MSM_IDLE_STATS; do
+            if grep -q "^CONFIG_${sym}=y$" out/.config; then
+              echo "ERROR: CONFIG_${sym}=y is not allowed" >&2
+              exit 1
+            fi
+          done
           grep -E '^CONFIG_(DEVMEM|DEBUG_FS|STRICT_DEVMEM|IO_STRICT_DEVMEM|BLK_DEBUG_FS|BT_DEBUGFS|MSM_IDLE_STATS)' out/.config
 
       - name: Show version
@@ -116,4 +120,5 @@ jobs:
             out/Module.symvers
             out/System.map
             out/.config
+          include-hidden-files: true
           if-no-files-found: error
